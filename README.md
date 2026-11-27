@@ -89,7 +89,7 @@ Then serve the directory and open `http://localhost:8000`:
 python3 -m http.server 8000
 ```
 
-`npm run check` runs `node --check` on every project JavaScript file. `npm test` runs six suites covering kinematics, telemetry, the filter lab, DOM/UI wiring, WebXR and hygiene. The Space-key regression uses actual bubbling DOM events; Canvas and headset APIs are test doubles. The hygiene gate scans git-tracked files and untracked files that are not ignored, including its own tests and media metadata. It detects forbidden terms, dash characters, email, formatted phone numbers and secret-shaped values. Installed packages are excluded. The pytest file runs `npm test` as a second entry point. CI runs the Node and Python commands and the benchmark on Ubuntu.
+`npm run check` runs `node --check` on every project JavaScript file. `npm test` runs nine suites covering kinematics, telemetry, the filter lab, DOM/UI wiring, WebXR, security hardening, regressions and hygiene. The Space-key regression uses actual bubbling DOM events; Canvas and headset APIs are test doubles. The hygiene gate scans git-tracked files and untracked files that are not ignored, including its own tests and media metadata. It detects forbidden terms, dash characters, email, formatted phone numbers and secret-shaped values. Installed packages are excluded. The pytest file runs `npm test` as a second entry point. CI runs the Node and Python commands and the benchmark on Ubuntu.
 
 Exact reproduced values from `postureMoments()`:
 
@@ -115,8 +115,8 @@ MIT licensed. See `tests/` for the boundary checks and `DEVPOST_UPGRADE.md` for 
 
 ## Local verification
 
-404 Node tests passed, 0 failed, 0 skipped, 0 cancelled (`npm test`, nine
-suites). The Python wrapper passed 1 case and reruns the same 404 Node
+405 Node tests passed, 0 failed, 0 skipped, 0 cancelled (`npm test`, nine
+suites). The Python wrapper passed 1 case and reruns the same 405 Node
 tests. The synthetic benchmark processed 2400 frames and retained 1800
 frames. The honesty/defect audit (`hark_honesty_and_defect_harness.py
 --audit .`) reported 0 violations across 13 scanned files, and a byte-level
