@@ -12,12 +12,40 @@ const PHONE = /(?:\+\d{1,3}[ .-]?)?(?:\(\d{3}\)[ .-]?|\b\d{3}[ .-])\d{3}[ .-]\d{
 const SECRET = /\b(?:\u0073\u006b-|\u0067\u0068\u0070_|\u0067\u0069\u0074\u0068\u0075\u0062_\u0070\u0061\u0074_|\u0041\u004b\u0049\u0041|\u0078\u006f\u0078[baprs]-|\u0067\u0073\u006b_|\u006e\u0076\u0061\u0070\u0069-|\u0074\u0076\u006c\u0079-|\u0041\u0049\u007a\u0061|\u0074\u0073\u006b\u0065\u0079-)[A-Za-z0-9_-]{16,}\b|-----\u0042\u0045\u0047\u0049\u004e (?:RSA |EC |OPENSSH )?\u0050\u0052\u0049\u0056\u0041\u0054\u0045 \u004b\u0045\u0059-----|(?:api[_-]?key|access[_-]?token|client[_-]?secret|password)["']?\s*[:=]\s*["'][A-Za-z0-9_+/=-]{16,}["']/i;
 const PII = new RegExp([EMAIL.source, PHONE.source, SECRET.source].join("|"), "i");
 
-function walkProjectFiles(root, directory = "", output = []) {
+function wildcardMatch(pattern, value) {
+  const source = pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]*").replace(/\?/g, "[^/]");
+  return new RegExp("^" + source + "$").test(value);
+}
+
+function ignoreRules(root) {
+  let text = "";
+  try { text = fs.readFileSync(path.join(root, ".gitignore"), "utf8"); } catch (error) { return []; }
+  return text.split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith("#")).map(line => {
+    const negate = line.startsWith("!");
+    let pattern = negate ? line.slice(1) : line;
+    if (pattern.startsWith("/")) pattern = pattern.slice(1);
+    const directoryOnly = pattern.endsWith("/");
+    if (directoryOnly) pattern = pattern.slice(0, -1);
+    return { pattern, directoryOnly, negate, hasSlash: pattern.includes("/") };
+  }).filter(rule => rule.pattern);
+}
+
+function ignoredByRules(relative, name, isDirectory, rules) {
+  let ignored = false;
+  for (const rule of rules) {
+    if (rule.directoryOnly && !isDirectory) continue;
+    const target = rule.hasSlash ? relative : name;
+    if (wildcardMatch(rule.pattern, target)) ignored = !rule.negate;
+  }
+  return ignored;
+}
+
+function walkProjectFiles(root, directory = "", output = [], rules = ignoreRules(root)) {
   const absoluteDirectory = directory ? path.join(root, directory) : root;
   for (const entry of fs.readdirSync(absoluteDirectory, { withFileTypes: true })) {
     const relative = directory ? directory + "/" + entry.name : entry.name;
-    if (entry.name === ".git" || entry.name === "node_modules") continue;
-    if (entry.isDirectory()) walkProjectFiles(root, relative, output);
+    if (entry.name === ".git" || entry.name === "node_modules" || ignoredByRules(relative, entry.name, entry.isDirectory(), rules)) continue;
+    if (entry.isDirectory()) walkProjectFiles(root, relative, output, rules);
     else if (entry.isFile()) output.push(relative);
   }
   return output;

@@ -206,11 +206,15 @@ test("file discovery falls back to the filesystem when git metadata is absent", 
   const fixture = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "project-gate-export-"));
   try {
     fs.mkdirSync(path.join(fixture, "tests"));
+    fs.mkdirSync(path.join(fixture, "tests/__pycache__"), { recursive: true });
     fs.mkdirSync(path.join(fixture, "node_modules"));
+    fs.writeFileSync(path.join(fixture, ".gitignore"), "__pycache__/\n*.pyc\nignored.txt\nnode_modules/\n");
     fs.writeFileSync(path.join(fixture, "index.html"), "static export");
+    fs.writeFileSync(path.join(fixture, "ignored.txt"), "ignored");
     fs.writeFileSync(path.join(fixture, "tests/probe.test.cjs"), "ordinary probe");
+    fs.writeFileSync(path.join(fixture, "tests/__pycache__/probe.pyc"), Buffer.from([0]));
     fs.writeFileSync(path.join(fixture, "node_modules/vendor.js"), "vendor");
-    assert.deepEqual(listProjectFiles(fixture), ["index.html", "tests/probe.test.cjs"]);
+    assert.deepEqual(listProjectFiles(fixture), [".gitignore", "index.html", "tests/probe.test.cjs"]);
   } finally {
     fs.rmSync(fixture, { recursive: true, force: true });
   }
