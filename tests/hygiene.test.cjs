@@ -201,3 +201,17 @@ test("git file discovery includes tracked and untracked tests and excludes ignor
     fs.rmSync(fixture, { recursive: true, force: true });
   }
 });
+
+test("file discovery falls back to the filesystem when git metadata is absent", () => {
+  const fixture = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "project-gate-export-"));
+  try {
+    fs.mkdirSync(path.join(fixture, "tests"));
+    fs.mkdirSync(path.join(fixture, "node_modules"));
+    fs.writeFileSync(path.join(fixture, "index.html"), "static export");
+    fs.writeFileSync(path.join(fixture, "tests/probe.test.cjs"), "ordinary probe");
+    fs.writeFileSync(path.join(fixture, "node_modules/vendor.js"), "vendor");
+    assert.deepEqual(listProjectFiles(fixture), ["index.html", "tests/probe.test.cjs"]);
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});

@@ -115,11 +115,11 @@ MIT licensed. See `tests/` for the boundary checks and `DEVPOST_UPGRADE.md` for 
 
 ## Local verification
 
-405 Node tests passed, 0 failed, 0 skipped, 0 cancelled (`npm test`, nine
-suites). The Python wrapper passed 1 case and reruns the same 405 Node
+406 Node tests passed, 0 failed, 0 skipped, 0 cancelled (`npm test`, nine
+suites). The Python wrapper passed 1 case and reruns the same 406 Node
 tests. The synthetic benchmark processed 2400 frames and retained 1800
 frames. The honesty/defect audit (`hark_honesty_and_defect_harness.py
---audit .`) reported 0 violations across 13 scanned files, and a byte-level
+--audit .`) reported 0 violations across 14 scanned files, and a byte-level
 grep found 0 em/en dashes. A headless Chromium pass at 1440x900 and
 390x844 ran the lab end to end with real pointer input: 0 console errors,
 0 page exceptions, 0 external requests, 0 horizontal overflow, 20/20

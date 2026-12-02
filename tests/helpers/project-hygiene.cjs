@@ -12,11 +12,28 @@ const PHONE = /(?:\+\d{1,3}[ .-]?)?(?:\(\d{3}\)[ .-]?|\b\d{3}[ .-])\d{3}[ .-]\d{
 const SECRET = /\b(?:\u0073\u006b-|\u0067\u0068\u0070_|\u0067\u0069\u0074\u0068\u0075\u0062_\u0070\u0061\u0074_|\u0041\u004b\u0049\u0041|\u0078\u006f\u0078[baprs]-|\u0067\u0073\u006b_|\u006e\u0076\u0061\u0070\u0069-|\u0074\u0076\u006c\u0079-|\u0041\u0049\u007a\u0061|\u0074\u0073\u006b\u0065\u0079-)[A-Za-z0-9_-]{16,}\b|-----\u0042\u0045\u0047\u0049\u004e (?:RSA |EC |OPENSSH )?\u0050\u0052\u0049\u0056\u0041\u0054\u0045 \u004b\u0045\u0059-----|(?:api[_-]?key|access[_-]?token|client[_-]?secret|password)["']?\s*[:=]\s*["'][A-Za-z0-9_+/=-]{16,}["']/i;
 const PII = new RegExp([EMAIL.source, PHONE.source, SECRET.source].join("|"), "i");
 
+function walkProjectFiles(root, directory = "", output = []) {
+  const absoluteDirectory = directory ? path.join(root, directory) : root;
+  for (const entry of fs.readdirSync(absoluteDirectory, { withFileTypes: true })) {
+    const relative = directory ? directory + "/" + entry.name : entry.name;
+    if (entry.name === ".git" || entry.name === "node_modules") continue;
+    if (entry.isDirectory()) walkProjectFiles(root, relative, output);
+    else if (entry.isFile()) output.push(relative);
+  }
+  return output;
+}
+
 function listProjectFiles(root) {
-  const listed = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
-    cwd: root, encoding: "utf8", timeout: 5000
-  });
-  return [...new Set(listed.split("\0").filter(Boolean))].filter(relative => {
+  let files;
+  try {
+    const listed = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
+      cwd: root, encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "pipe"]
+    });
+    files = [...new Set(listed.split("\0").filter(Boolean))];
+  } catch (error) {
+    files = walkProjectFiles(root);
+  }
+  return files.filter(relative => {
     if (relative.split(/[\\/]/).includes("node_modules")) return false;
     const absolute = path.join(root, relative);
     return fs.existsSync(absolute) && fs.lstatSync(absolute).isFile();
