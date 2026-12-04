@@ -58,9 +58,10 @@ test("no small-caps eyebrow labels in markup or CSS", () => {
 
 test("no external CDN, font, or tracker dependency", () => {
   const html = read("index.html");
-  // The social preview image is named by its first-party absolute URL because link
-  // crawlers need one; the page itself never requests it. Anything else stays banned.
-  const withoutPreview = html.split("https://aariv.xyz/spatial-hand-studio/docs/og-preview.png").join("");
+  // The social preview image and the canonical page address (og:url) are named by their
+  // first-party absolute URLs because link crawlers need them; the page itself never
+  // requests them. Anything else stays banned.
+  const withoutPreview = html.split("https://aariv.xyz/spatial-hand-studio/docs/og-preview.png").join("").split("https://aariv.xyz/spatial-hand-studio/").join("");
   assert.ok(!/https?:\/\//i.test(withoutPreview), "index.html has no external URLs");
   assert.ok(!/<script[^>]+src="https?:/i.test(html));
   assert.ok(!/@import\s+url/i.test(read("styles.css")));
