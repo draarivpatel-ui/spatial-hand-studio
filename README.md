@@ -2,6 +2,14 @@
 
 A browser-local spatial workspace simulator. It renders a 25-joint hand rig with Canvas 2D perspective projection, applies a documented 1-Euro filter and a hysteresis pinch state machine to joint samples, and lets you move three curved demonstration windows. A WebXR input bridge samples `XRHand` joint poses when a browser reports an immersive session. A deterministic filter, pinch-hysteresis and biomechanics lab compares five filter profiles over synthetic 90 Hz trajectories, sweeps the shoulder-moment model over the posture space, stamps every export with a pure-JS SHA-256 digest and restores full lab state from a `#shs=` bookmark hash. There is no build step, no runtime dependency and no network request.
 
+- **Live Demo:** [https://aariv.xyz/spatial-hand-studio/](https://aariv.xyz/spatial-hand-studio/)
+- **Repository:** [https://github.com/draarivpatel-ui/spatial-hand-studio](https://github.com/draarivpatel-ui/spatial-hand-studio)
+- **Devpost submission draft:** [`DEVPOST_SUBMISSION.md`](DEVPOST_SUBMISSION.md)
+
+## Quick start
+
+No build step is needed. Serve the directory with `python3 -m http.server 8000` and open `http://localhost:8000`. The full local verification commands are in [Verification](#verification).
+
 ## Inspiration
 
 Extended-arm pointing at floating windows makes the shoulder hold a long lever for the whole session. We wanted a small, inspectable test bench for the opposite posture: a hand near a desk, a short reach, and explicit state transitions instead of a hidden gesture recognizer. The project is a simulator and an input bridge, not a finished immersive SDK application and not an ergonomic study.
