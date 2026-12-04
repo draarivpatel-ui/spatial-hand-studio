@@ -311,6 +311,8 @@ function initDOM() {
   });
   const resetBtn = el("btn-reset-view");
   if (resetBtn) resetBtn.addEventListener("click", () => { resetScene(); SFX.click(); toast("Workspace reset"); });
+  const judgeBtn = el("btn-judge-demo");
+  if (judgeBtn) judgeBtn.addEventListener("click", runJudgeProofDemo);
 
   const exportBtn = el("btn-export-manifest");
   if (exportBtn) exportBtn.addEventListener("click", exportManifest);
@@ -1839,6 +1841,207 @@ function labRunSelfTests() {
   SFX.click();
 }
 
+// ---------- Judge proof demo ----------
+const judgeProof = { status: "idle", running: false, result: null };
+
+function clearNodeChildren(node) {
+  if (!node) return;
+  if (typeof node.replaceChildren === "function") node.replaceChildren();
+  else if (Array.isArray(node.children)) node.children.length = 0;
+  else node.textContent = "";
+}
+
+function setNodeChildren(node, children) {
+  if (!node) return;
+  if (typeof node.replaceChildren === "function") {
+    node.replaceChildren(...children);
+    return;
+  }
+  clearNodeChildren(node);
+  for (const child of children) node.appendChild(child);
+}
+
+function makeJudgeCheckRow(check) {
+  const li = document.createElement("li");
+  li.classList.add(check.ok ? "is-pass" : "is-fail");
+  const mark = document.createElement("span");
+  mark.className = "judge-check-mark";
+  mark.textContent = check.ok ? "Pass" : "Fail";
+  const label = document.createElement("span");
+  label.textContent = check.label;
+  li.appendChild(mark);
+  li.appendChild(label);
+  return li;
+}
+
+function renderJudgeProof() {
+  const card = el("judge-proof");
+  if (!card) return;
+  for (const cls of ["is-running", "is-pass", "is-warn", "is-fail"]) card.classList.remove(cls);
+  if (judgeProof.status !== "idle") card.classList.add("is-" + judgeProof.status);
+  const button = el("btn-judge-demo");
+  if (button) {
+    button.disabled = judgeProof.running;
+    button.textContent = judgeProof.running ? "Running proof demo" : "Run 30s Judge Demo";
+  }
+  const statusText = {
+    idle: "Ready", running: "Running", pass: "Proof passed", warn: "Comfort warning", fail: "Check failed"
+  }[judgeProof.status] || "Ready";
+  setText("judge-proof-status", statusText);
+  const r = judgeProof.result;
+  if (!r) {
+    setText("judge-proof-summary", judgeProof.running
+      ? "Loading the pinch preset and checking deterministic kinematics, filter behavior, shoulder loading and the comfort envelope."
+      : "Run the demo to load the pinch preset, analyze deterministic kinematics and check the comfort envelope.");
+    for (const metricId of ["judge-metric-preset", "judge-metric-pinch", "judge-metric-comfort", "judge-metric-moment", "judge-metric-filter"]) setText(metricId, "waiting");
+    clearNodeChildren(el("judge-proof-checks"));
+    return;
+  }
+  setText("judge-proof-summary", r.summary);
+  setText("judge-metric-preset", r.presetMetric);
+  setText("judge-metric-pinch", r.pinchMetric);
+  setText("judge-metric-comfort", r.comfortMetric);
+  setText("judge-metric-moment", r.momentMetric);
+  setText("judge-metric-filter", r.filterMetric);
+  setNodeChildren(el("judge-proof-checks"), r.checks.map(makeJudgeCheckRow));
+}
+
+function activateJudgePinchPreset() {
+  if (typeof document !== "undefined") {
+    document.querySelectorAll("[data-gesture]").forEach(chip => {
+      const on = chip.dataset && chip.dataset.gesture === "pinch";
+      chip.classList.toggle("active", on);
+      if (chip.setAttribute) chip.setAttribute("aria-pressed", String(on));
+    });
+  }
+  state.gesturePreset = "pinch";
+  state.handWorldX = 0.08;
+  state.handWorldY = -0.02;
+  state.handWorldZ = -0.08;
+  state.handYaw = 0;
+  state.isPinching = true;
+  keyboardPinchHeld = false;
+  runGestureDemo("pinch");
+  updatePinchButton();
+}
+
+function judgeHandJointWorld(position, origin, yaw) {
+  const c = Math.cos(yaw), q = Math.sin(yaw);
+  return {
+    x: origin.x + position.x * c + position.z * q,
+    y: origin.y + position.y,
+    z: origin.z - position.x * q + position.z * c
+  };
+}
+
+function analyzeJudgeErgonomics() {
+  const base = buildBaseHandJoints("right");
+  const pose = applyPosePreset(base, "pinch", "right");
+  const hierarchy = validateJointHierarchy();
+  const gesture = classifyGesture(pose, "right");
+  const thumbTip = pose["thumb-tip"];
+  const indexTip = pose["index-finger-tip"];
+  const rawPinchMm = distMm(thumbTip, indexTip);
+  const orientation = wristOrientationDeg(pose, "right");
+
+  const filter = new OneEuroFilter({ freq: 90, minCutoff: state.euroCutoff, beta: 0.007, dCutoff: 1.0 });
+  const fsm = new PinchFSM({ enterThresholdMm: state.pinchHysteresisMm, exitThresholdMm: state.pinchHysteresisMm + 8 });
+  let previous = fsm.state;
+  let pinchStartFrame = -1;
+  let dragFrame = -1;
+  let falseStart = false;
+  let filteredPinchMm = NaN;
+  for (let i = 0; i < 90; i++) {
+    const t = i * (1000 / 90);
+    const ramp = i < 24 ? i / 24 : 1;
+    const deterministicInput = (62 - (62 - rawPinchMm) * ramp) + (i < 24 ? 0 : Math.sin(i / 3) * 0.12);
+    filteredPinchMm = filter.filter(deterministicInput, t);
+    const next = fsm.update(filteredPinchMm);
+    if (next !== previous) {
+      if (previous === "PINCH_START" && next === "RELEASE") falseStart = true;
+      if (next === "PINCH_START" && pinchStartFrame < 0) pinchStartFrame = i;
+      if (next === "DRAGGING" && dragFrame < 0) dragFrame = i;
+      previous = next;
+    }
+  }
+
+  const origin = { x: state.handWorldX, y: state.handWorldY, z: state.handWorldZ };
+  const wristWorld = judgeHandJointWorld(pose.wrist, origin, state.handYaw);
+  const reach = { x: wristWorld.x - CONE_APEX.x, y: wristWorld.y - CONE_APEX.y, z: wristWorld.z - CONE_APEX.z };
+  const deviationDeg = HandTelemetry.coneDeviationDeg(reach);
+  const insideCone = HandTelemetry.insideComfortCone(reach, { halfAngleDeg: 30 });
+  const independentInside = deviationDeg < 30 || Math.abs(deviationDeg - 30) < 1e-9;
+
+  const posture = postureMoments();
+  const run = FilterLab.runTrajectory("pinch-chatter-boundary", "one-euro-balanced", { enterMm: 20, exitMm: 28 });
+  const metrics = run.metrics;
+  const checks = [
+    { id: "hierarchy", ok: hierarchy.valid && hierarchy.jointCount === 25, label: "25-joint hierarchy is valid" },
+    { id: "pinch", ok: gesture.gesture === "pinch" && rawPinchMm < state.pinchHysteresisMm, label: "Pinch preset classifies as pinch below the enter threshold" },
+    { id: "fsm", ok: pinchStartFrame >= 0 && dragFrame > pinchStartFrame && !falseStart, label: "Hysteresis reaches DRAGGING without a false start" },
+    { id: "comfort", ok: Number.isFinite(deviationDeg) && insideCone === independentInside, label: "Comfort cone angle is computed independently from the wrist reach" },
+    { id: "moment", ok: Math.abs(posture.restedNm - 2.99) < 0.01 && Math.abs(posture.elevatedNm - 9.46) < 0.01 && Math.abs(posture.metrics.reductionPct - 68.4) < 0.05, label: "Shoulder moment model matches the documented comparison" },
+    { id: "filter", ok: metrics.falsePinchTransitions === 0 && metrics.pinchCycles === 0, label: "Balanced 1-Euro filter rejects boundary chatter" }
+  ];
+  const engineChecksPass = checks.every(check => check.ok);
+  const overDeg = Math.max(0, deviationDeg - 30);
+  const status = !engineChecksPass ? "fail" : insideCone ? "pass" : "warn";
+  const summary = status === "pass"
+    ? "Proof passed: the pinch preset is kinematically valid and the wrist reach stays inside the 30 degree comfort cone."
+    : status === "warn"
+      ? "Proof completed with an ergonomics warning: the pinch preset is kinematically valid, but the wrist reach is " + overDeg.toFixed(1) + " deg outside the 30 degree comfort cone."
+      : "Proof failed: inspect the failed checks before trusting this gesture configuration.";
+  return {
+    status,
+    summary,
+    presetMetric: "Pinch grab preset",
+    pinchMetric: rawPinchMm.toFixed(1) + " mm, drag frame " + dragFrame,
+    comfortMetric: deviationDeg.toFixed(1) + " deg, " + (insideCone ? "inside" : "outside"),
+    momentMetric: posture.restedNm.toFixed(2) + " vs " + posture.elevatedNm.toFixed(2) + " N.m, " + posture.metrics.reductionPct.toFixed(1) + "% lower",
+    filterMetric: metrics.falsePinchTransitions + " false starts, " + metrics.jitterRmsMm.toFixed(3) + " mm jitter",
+    checks,
+    orientation,
+    filteredPinchMm
+  };
+}
+
+function runJudgeProofDemo() {
+  if (judgeProof.running) return;
+  judgeProof.running = true;
+  judgeProof.status = "running";
+  judgeProof.result = null;
+  renderJudgeProof();
+  try {
+    activateJudgePinchPreset();
+    const result = analyzeJudgeErgonomics();
+    judgeProof.running = false;
+    judgeProof.status = result.status;
+    judgeProof.result = result;
+  } catch (error) {
+    judgeProof.running = false;
+    judgeProof.status = "fail";
+    judgeProof.result = {
+      summary: "Proof failed: the analyzer could not complete. Inspect the console-free checks below.",
+      presetMetric: "unavailable",
+      pinchMetric: "unavailable",
+      comfortMetric: "unavailable",
+      momentMetric: "unavailable",
+      filterMetric: "unavailable",
+      checks: [
+        { id: "hierarchy", ok: false, label: "25-joint hierarchy is valid" },
+        { id: "pinch", ok: false, label: "Pinch preset classifies as pinch below the enter threshold" },
+        { id: "fsm", ok: false, label: "Hysteresis reaches DRAGGING without a false start" },
+        { id: "comfort", ok: false, label: "Comfort cone angle is computed independently from the wrist reach" },
+        { id: "moment", ok: false, label: "Shoulder moment model matches the documented comparison" },
+        { id: "filter", ok: false, label: "Balanced 1-Euro filter rejects boundary chatter" }
+      ]
+    };
+  }
+  renderJudgeProof();
+  toast(judgeProof.status === "fail" ? "Judge proof checks failed" : "Judge proof demo complete");
+  SFX.click();
+}
+
 // ---------- Toast ----------
 let toastTimer = null;
 function toast(msg) {
@@ -1866,7 +2069,7 @@ function boot() {
 }
 
 const SpatialHandApp = {
-  APP_VERSION, CONE_APEX, state, windows, RADIAL_ACTIONS, webcam, xr, telemetryFrames,
+  APP_VERSION, CONE_APEX, state, windows, RADIAL_ACTIONS, webcam, xr, telemetryFrames, judgeProof,
   get renderer() { return renderer; },
   get pinchFSM() { return pinchFSM; },
   get filterBank() { return filterBank; },
@@ -1880,7 +2083,8 @@ const SpatialHandApp = {
   processXRHandFrame, pulseXRHandHaptics, setXRButton,
   computeHandJointsForPreset, runGestureDemo, playTone, SFX, toast, ensureAudio,
   lab, initLab, syncLabControls, recomputeLab, applyLabHash, applyLabProfileToRig,
-  labExport, copyLabLink, labVerifyIntegrity, labTamperDemo, labRunSelfTests, escapeHtml
+  labExport, copyLabLink, labVerifyIntegrity, labTamperDemo, labRunSelfTests, escapeHtml,
+  renderJudgeProof, analyzeJudgeErgonomics, runJudgeProofDemo, activateJudgePinchPreset
 };
 if (typeof module === "object" && module.exports) module.exports = SpatialHandApp;
 if (typeof globalThis !== "undefined") globalThis.SpatialHandApp = SpatialHandApp;

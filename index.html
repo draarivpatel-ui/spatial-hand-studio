@@ -33,6 +33,7 @@
 <header class="hero">
   <div class="hero-left">
     <h2>Inspect and manipulate a 25-joint hand rig in a <em>curved window layout</em></h2>
+    <p class="problem-statement">Pinch interactions fail when jitter, reach comfort and shoulder load are measured in separate places.</p>
     <div class="scope-copy">
       Zero build step, no external runtime. On a headset, the app requests <code>immersive-ar</code> or
       <code>immersive-vr</code> with <code>hand-tracking</code> and <code>local-floor</code> when the browser
@@ -41,26 +42,42 @@
       pinch state machine. Readouts distinguish joint samples, render timing and the posture model.
     </div>
     <div class="hero-actions">
-      <button id="btn-enter-xr" class="btn-xr"><span class="dot"></span><span class="btn-label">Request WebXR Hand Session</span></button>
-      <button id="btn-reset-view" class="btn-ghost">Reset layout</button>
+      <button type="button" id="btn-enter-xr" class="btn-xr"><span class="dot"></span><span class="btn-label">Request WebXR Hand Session</span></button>
+      <button type="button" id="btn-reset-view" class="btn-ghost">Reset layout</button>
+      <button type="button" id="btn-judge-demo" class="btn-judge">Run 30s Judge Demo</button>
     </div>
   </div>
   <div class="hero-right">
+    <div class="judge-proof" id="judge-proof" role="status" aria-live="polite" aria-labelledby="judge-proof-heading">
+      <div class="judge-proof-head">
+        <h3 id="judge-proof-heading">Live ergonomics proof</h3>
+        <span class="judge-proof-status" id="judge-proof-status">Ready</span>
+      </div>
+      <p id="judge-proof-summary">Run the demo to load the pinch preset, analyze deterministic kinematics and check the comfort envelope.</p>
+      <dl class="judge-proof-metrics">
+        <div><dt>Preset</dt><dd id="judge-metric-preset">waiting</dd></div>
+        <div><dt>Pinch kinematics</dt><dd id="judge-metric-pinch">waiting</dd></div>
+        <div><dt>Comfort envelope</dt><dd id="judge-metric-comfort">waiting</dd></div>
+        <div><dt>Shoulder model</dt><dd id="judge-metric-moment">waiting</dd></div>
+        <div><dt>Filter proof</dt><dd id="judge-metric-filter">waiting</dd></div>
+      </dl>
+      <ul class="judge-proof-checks" id="judge-proof-checks"></ul>
+    </div>
     <div class="mode-switch" role="tablist" aria-label="View mode">
-      <button class="active" data-view-mode="passthrough" role="tab" aria-selected="true">Passthrough style</button>
-      <button data-view-mode="hud" role="tab" aria-selected="false">HUD overlay</button>
-      <button data-view-mode="cone" role="tab" aria-selected="false">Comfort cone</button>
+      <button type="button" class="active" data-view-mode="passthrough" role="tab" aria-selected="true">Passthrough style</button>
+      <button type="button" data-view-mode="hud" role="tab" aria-selected="false">HUD overlay</button>
+      <button type="button" data-view-mode="cone" role="tab" aria-selected="false">Comfort cone</button>
     </div>
     <span class="hero-note">Three desktop drawing styles. No optical see-through or passthrough hardware is used.</span>
   </div>
 </header>
 
 <div class="gesture-bar" role="toolbar" aria-label="Hand gesture presets">
-  <button class="gesture-chip active" data-gesture="pinch"><i>1</i> Pinch grab</button>
-  <button class="gesture-chip" data-gesture="stretch"><i>2</i> Two-hand stretch</button>
-  <button class="gesture-chip" data-gesture="palm-up"><i>3</i> Palm-up palette</button>
-  <button class="gesture-chip" data-gesture="poke"><i>4</i> Index poke scroll</button>
-  <button class="gesture-chip" data-gesture="mouse"><i>5</i> Mouse and touch</button>
+  <button type="button" class="gesture-chip active" data-gesture="pinch"><i>1</i> Pinch grab</button>
+  <button type="button" class="gesture-chip" data-gesture="stretch"><i>2</i> Two-hand stretch</button>
+  <button type="button" class="gesture-chip" data-gesture="palm-up"><i>3</i> Palm-up palette</button>
+  <button type="button" class="gesture-chip" data-gesture="poke"><i>4</i> Index poke scroll</button>
+  <button type="button" class="gesture-chip" data-gesture="mouse"><i>5</i> Mouse and touch</button>
 </div>
 
 <main class="main">
@@ -136,7 +153,7 @@
       <h3>Canvas 2D viewport</h3>
       <div class="viewport-actions">
         <span id="kv-fps" class="pill">Measuring</span>
-        <button id="btn-pinch-toggle" class="btn-ghost" style="font-size:11px">Hold pinch (Space)</button>
+        <button type="button" id="btn-pinch-toggle" class="btn-ghost btn-compact">Hold pinch (Space)</button>
       </div>
     </div>
 
@@ -151,10 +168,10 @@
     </div>
 
     <div class="legend">
-      <span class="legend-item"><span class="legend-dot" style="background:#38BDF8"></span> Index ray</span>
-      <span class="legend-item"><span class="legend-dot" style="background:#A855F7"></span> Grab and drag</span>
-      <span class="legend-item"><span class="legend-dot" style="background:#10B981"></span> Comfort cone and snap ring</span>
-      <span class="legend-item"><span class="legend-dot" style="background:#F59E0B"></span> Hover and poke</span>
+      <span class="legend-item"><span class="legend-dot legend-index"></span> Index ray</span>
+      <span class="legend-item"><span class="legend-dot legend-grab"></span> Grab and drag</span>
+      <span class="legend-item"><span class="legend-dot legend-comfort"></span> Comfort cone and snap ring</span>
+      <span class="legend-item"><span class="legend-dot legend-hover"></span> Hover and poke</span>
     </div>
 
     <div class="stats-bar">
@@ -172,33 +189,33 @@
     <div class="panel-body">
       <div class="app-list">
         <div class="app-card">
-          <div class="app-icon" style="background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.22)">E</div>
+          <div class="app-icon app-icon-code">E</div>
           <div><h4>Code editor surface</h4><p>Static sample lines</p></div>
-          <button class="btn-sm on" data-app-toggle="code-studio" aria-pressed="true">On</button>
+          <button type="button" class="btn-sm on" data-app-toggle="code-studio" aria-pressed="true">On</button>
         </div>
         <div class="app-card">
-          <div class="app-icon" style="background:rgba(168,85,247,0.14);border:1px solid rgba(168,85,247,0.22)">G</div>
+          <div class="app-icon app-icon-graph">G</div>
           <div><h4>Node graph surface</h4><p>Static sample lines</p></div>
-          <button class="btn-sm on" data-app-toggle="node-graph" aria-pressed="true">On</button>
+          <button type="button" class="btn-sm on" data-app-toggle="node-graph" aria-pressed="true">On</button>
         </div>
         <div class="app-card">
-          <div class="app-icon" style="background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.22)">T</div>
+          <div class="app-icon app-icon-timer">T</div>
           <div><h4>Focus timer surface</h4><p>25:00 countdown, paused by default</p></div>
-          <button class="btn-sm on" data-app-toggle="sprint-kanban" aria-pressed="true">On</button>
+          <button type="button" class="btn-sm on" data-app-toggle="sprint-kanban" aria-pressed="true">On</button>
         </div>
       </div>
 
       <div class="divider"></div>
 
-      <button id="btn-export-manifest" class="btn-primary">Export scene manifest (JSON)</button>
+      <button type="button" id="btn-export-manifest" class="btn-primary">Export scene manifest (JSON)</button>
       <div id="manifest-anchor"></div>
 
       <div class="bench-block">
-        <button id="btn-run-bench" class="btn-secondary">Compare two posture moments (6 s animation)</button>
-        <div class="progress"><i id="bench-progress-bar" style="width:0%"></i></div>
+        <button type="button" id="btn-run-bench" class="btn-secondary">Compare two posture moments (6 s animation)</button>
+        <div class="progress"><i id="bench-progress-bar"></i></div>
         <p id="bench-status" class="fine-print">Idle. The button runs a 6 s animation and recomputes the same two model values.</p>
-        <div id="bench-result" class="bench-card" style="display:none"></div>
-        <p id="bench-reduction" class="fine-print" style="display:none"></p>
+        <div id="bench-result" class="bench-card is-collapsed"></div>
+        <p id="bench-reduction" class="fine-print is-collapsed"></p>
       </div>
 
       <div class="divider"></div>
@@ -214,10 +231,10 @@
         <div class="tel"><span>Pinch false starts</span><strong id="tel-false-starts">0</strong></div>
       </div>
       <div class="telemetry-actions">
-        <button id="btn-export-telemetry" class="btn-secondary">Export frame CSV</button>
-        <button id="btn-reset-telemetry" class="btn-ghost">Reset telemetry</button>
+        <button type="button" id="btn-export-telemetry" class="btn-secondary">Export frame CSV</button>
+        <button type="button" id="btn-reset-telemetry" class="btn-ghost">Reset telemetry</button>
       </div>
-      <pre id="telemetry-report" class="manifest-box" style="display:none"></pre>
+      <pre id="telemetry-report" class="manifest-box is-collapsed"></pre>
 
       <div class="divider"></div>
 
@@ -247,10 +264,10 @@
     <div class="lab-card">
       <div class="section-title">Trajectory preset</div>
       <div class="lab-chips" role="group" aria-label="Synthetic trajectory presets">
-        <button class="lab-chip active" data-lab-traj="micro-tremor-hover" aria-pressed="true">Micro-tremor hover</button>
-        <button class="lab-chip" data-lab-traj="step-saccade-grab" aria-pressed="false">Step saccade grab</button>
-        <button class="lab-chip" data-lab-traj="pinch-chatter-boundary" aria-pressed="false">Pinch chatter boundary</button>
-        <button class="lab-chip" data-lab-traj="tracking-dropout-recovery" aria-pressed="false">Tracking dropout recovery</button>
+        <button type="button" class="lab-chip active" data-lab-traj="micro-tremor-hover" aria-pressed="true">Micro-tremor hover</button>
+        <button type="button" class="lab-chip" data-lab-traj="step-saccade-grab" aria-pressed="false">Step saccade grab</button>
+        <button type="button" class="lab-chip" data-lab-traj="pinch-chatter-boundary" aria-pressed="false">Pinch chatter boundary</button>
+        <button type="button" class="lab-chip" data-lab-traj="tracking-dropout-recovery" aria-pressed="false">Tracking dropout recovery</button>
       </div>
       <p class="fine-print" id="lab-traj-desc"></p>
 
@@ -281,7 +298,7 @@
         <div class="ctrl-label"><span>Exit threshold</span><span id="lab-exit-val">28 mm</span></div>
         <input id="lab-exit" type="range" min="10" max="60" step="0.5" value="28" aria-label="Lab pinch exit threshold in millimetres">
       </div>
-      <button id="btn-lab-apply" class="btn-secondary">Apply selected filter to the live rig</button>
+      <button type="button" id="btn-lab-apply" class="btn-secondary">Apply selected filter to the live rig</button>
       <p class="fine-print">1-Euro profiles only. The raw and EMA rows are comparators; the live rig always runs the 1-Euro bank.</p>
 
       <div class="divider"></div>
@@ -309,21 +326,21 @@
         <code id="lab-digest">computing</code>
       </div>
       <div class="lab-btn-col">
-        <button id="btn-lab-json" class="btn-secondary">Export lab report (JSON)</button>
-        <button id="btn-lab-csv" class="btn-secondary">Export comparison (CSV)</button>
-        <button id="btn-lab-md" class="btn-secondary">Export lab report (Markdown)</button>
-        <button id="btn-lab-copy-link" class="btn-secondary">Copy #shs= bookmark link</button>
+        <button type="button" id="btn-lab-json" class="btn-secondary">Export lab report (JSON)</button>
+        <button type="button" id="btn-lab-csv" class="btn-secondary">Export comparison (CSV)</button>
+        <button type="button" id="btn-lab-md" class="btn-secondary">Export lab report (Markdown)</button>
+        <button type="button" id="btn-lab-copy-link" class="btn-secondary">Copy #shs= bookmark link</button>
       </div>
       <input id="lab-share-link" type="text" readonly value="" aria-label="Bookmark link for the current lab state">
       <div class="lab-btn-row">
-        <button id="btn-lab-verify" class="btn-secondary">Verify integrity</button>
-        <button id="btn-lab-tamper" class="btn-secondary">Tamper demo</button>
+        <button type="button" id="btn-lab-verify" class="btn-secondary">Verify integrity</button>
+        <button type="button" id="btn-lab-tamper" class="btn-secondary">Tamper demo</button>
       </div>
       <p id="lab-verify-result" class="fine-print"></p>
 
       <div class="divider"></div>
       <div class="lab-btn-row">
-        <button id="btn-lab-selftest" class="btn-secondary">Run lab self-tests</button>
+        <button type="button" id="btn-lab-selftest" class="btn-secondary">Run lab self-tests</button>
         <span id="lab-selftest-count" class="pill"></span>
       </div>
       <ul id="lab-selftest-list" class="selftest-list"></ul>
