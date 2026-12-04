@@ -58,7 +58,10 @@ test("no small-caps eyebrow labels in markup or CSS", () => {
 
 test("no external CDN, font, or tracker dependency", () => {
   const html = read("index.html");
-  assert.ok(!/https?:\/\//i.test(html), "index.html has no external URLs");
+  // The social preview image is named by its first-party absolute URL because link
+  // crawlers need one; the page itself never requests it. Anything else stays banned.
+  const withoutPreview = html.split("https://aariv.xyz/spatial-hand-studio/docs/og-preview.png").join("");
+  assert.ok(!/https?:\/\//i.test(withoutPreview), "index.html has no external URLs");
   assert.ok(!/<script[^>]+src="https?:/i.test(html));
   assert.ok(!/@import\s+url/i.test(read("styles.css")));
   assert.ok(!/fetch\(|XMLHttpRequest|WebSocket\(/i.test(read("js/app.js")), "no network calls");
